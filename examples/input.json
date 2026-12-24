@@ -1,0 +1,9 @@
+{
+ "scope":{"project":"arc","source":"notes","user":"reader"},
+ "visibility":"complete","topic":"queue","query":"대기열",
+ "events":[
+  {"scope":{"project":"arc","source":"notes","user":"reader"},"id":"m1","seq":1,"topic":"queue","kind":"decision","text":"Use a shared queue"},
+  {"scope":{"project":"arc","source":"notes","user":"reader"},"id":"m2","seq":2,"topic":"queue","kind":"correct","targets":["m1"],"text":"Separate workers by tenant"},
+  {"scope":{"project":"arc","source":"notes","user":"reader"},"id":"m3","seq":3,"topic":"queue","kind":"task","text":"Measure latency"}
+ ]
+}

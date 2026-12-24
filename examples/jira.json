@@ -1,0 +1,92 @@
+{
+  "scope": {
+    "project": "beacon",
+    "source": "issue:DEMO-8",
+    "user": "reviewer"
+  },
+  "visibility": "complete",
+  "topic": "alerts",
+  "query": "출시",
+  "rows": [
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 1,
+      "commentId": "101",
+      "body": "[decision:alerts] Push every release"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 2,
+      "commentId": "102",
+      "body": "[decision:alerts] Delay notifications"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 3,
+      "commentId": "103",
+      "body": "[replace:alerts#101,102] Limit messages per recipient"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 4,
+      "commentId": "104",
+      "body": "[next:alerts] Measure delay"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 5,
+      "commentId": "105",
+      "body": "[next:alerts] Check retry logs"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 6,
+      "commentId": "106",
+      "body": "[done:alerts#105] Checked"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 7,
+      "commentId": "107",
+      "body": "[next:alerts] Check legacy path"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "issue:DEMO-8",
+        "user": "reviewer"
+      },
+      "position": 8,
+      "commentId": "108",
+      "body": "[withdraw:alerts#107] Retire legacy check"
+    }
+  ]
+}

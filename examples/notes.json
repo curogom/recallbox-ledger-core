@@ -1,0 +1,114 @@
+{
+  "scope": {
+    "project": "beacon",
+    "source": "minutes:demo",
+    "user": "reviewer"
+  },
+  "visibility": "complete",
+  "topic": "alerts",
+  "query": "출시",
+  "rows": [
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 1,
+      "anchor": "L1",
+      "section": "alerts",
+      "action": "decision",
+      "line": "Push every release"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 2,
+      "anchor": "L2",
+      "section": "alerts",
+      "action": "decision",
+      "line": "Delay notifications"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 3,
+      "anchor": "L3",
+      "section": "alerts",
+      "action": "correct",
+      "line": "Limit messages per recipient",
+      "revises": [
+        "L1",
+        "L2"
+      ]
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 4,
+      "anchor": "L4",
+      "section": "alerts",
+      "action": "task",
+      "line": "Measure delay"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 5,
+      "anchor": "L5",
+      "section": "alerts",
+      "action": "task",
+      "line": "Check retry logs"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 6,
+      "anchor": "L6",
+      "section": "alerts",
+      "action": "complete",
+      "line": "Checked",
+      "ref": "L5"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 7,
+      "anchor": "L7",
+      "section": "alerts",
+      "action": "task",
+      "line": "Check legacy path"
+    },
+    {
+      "scope": {
+        "project": "beacon",
+        "source": "minutes:demo",
+        "user": "reviewer"
+      },
+      "order": 8,
+      "anchor": "L8",
+      "section": "alerts",
+      "action": "withdraw",
+      "line": "Retire legacy check",
+      "ref": "L7"
+    }
+  ]
+}

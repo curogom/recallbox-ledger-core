@@ -1,0 +1,16 @@
+{
+  "scope": {"project":"orchard","source":"cards","user":"reader"},
+  "visibility":"complete",
+  "topic":"dispatch",
+  "query":"철도 운송",
+  "events":[
+    {"scope":{"project":"orchard","source":"cards","user":"reader"},
+     "id":"s1","seq":1,"topic":"dispatch","kind":"decision","text":"Choose rail freight"},
+    {"scope":{"project":"orchard","source":"cards","user":"reader"},
+     "id":"s2","seq":2,"topic":"dispatch","kind":"correct","targets":["s1"],"text":"Use road delivery during repairs"},
+    {"scope":{"project":"orchard","source":"cards","user":"reader"},
+     "id":"s3","seq":3,"topic":"dispatch","kind":"task","text":"Check retry logs"},
+    {"scope":{"project":"orchard","source":"cards","user":"reader"},
+     "id":"s4","seq":4,"topic":"dispatch","kind":"task","text":"Review log retention"}
+  ]
+}
