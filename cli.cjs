@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 'use strict';
 const {resolve}=require('./ledger.cjs');
 const fs=require('node:fs');

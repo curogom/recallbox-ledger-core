@@ -24,11 +24,75 @@ Output fields include scope, topic, visibility, status (supported, hold or miss)
 ## Reasons and scope
 
 - supported / one_active_claim_in_scope means one active claim remains after applying the ordered explicit events. It is not owner approval or an instruction to act. Each citation contains id, seq, kind and text plus applicable links. Resolve a source using scope, topic and id together.
-- hold / conflict returns conflicting IDs for review. hold / no_active_decision can retain independently scoped open tasks. Read history as evidence only. A withdrawn correction does not revive its predecessors.
+- hold / conflict returns conflicting IDs for review. A withdrawn correction does not revive its predecessors.
+- hold / no_record means the selected topic has no records in a complete reader-scoped snapshot. With a query, a non-match still returns miss / no_match first. A matching topic name alone can yield no_record.
+- hold / no_active_decision means the topic has history without a live claim. Check history for a withdrawal of a decision or correction. A task alone, even if later completed or withdrawn, is also history. Independently scoped open tasks can remain. Neither hold establishes that anyone approved a new claim.
 - hold / unresolved_reference covers an invalid, stale, wrong-kind or unavailable target alike. No target ID, count of filtered records or claim about their existence is returned. The offending visible event's own ID may be shown. A malformed or partial view must never be repaired by combining prior results.
 - hold / incomplete_view, visibility_unknown, invalid_request, invalid_snapshot, invalid_event, unknown_kind, ambiguous_identity, ambiguous_order, uncertain_statement or invalid_query requires a corrected or refreshed input. A small placeholder and question check is defensive only. Producers must classify their own records.
 - miss / no_match returns no evidence. A text hit uses NFKC, token boundaries, a small English/Korean dictionary and selected particles. All significant terms must match a single decision, correction or open task. A topic-only hit sets topicMatch, leaving matches empty. A topic match does not count as a text citation. If all text hits lead only to a withdrawn claim, hold / withdrawn_match applies when another decision survives. Task hits locate the topic and cannot establish that task as decision evidence.
 - The completed array links task and by IDs. Withdrawals appear in history. Explicit corrections target only prior, live claims of the same topic. A conflicting branch persists until corrected or withdrawn. Rebuilding uses the latest supplied snapshot, with no cross-call memory.
+
+## Before an append-only write
+
+Use `checkAppend(snapshot, event)` from the package root or `ledger.cjs`.
+Pass a fresh complete snapshot without a `query` property. Any search filter
+returns `invalid_query` to keep the write check independent of text matches.
+The candidate must belong to the exact scope and topic. A mismatched candidate
+returns `invalid_event` without citations. Its sequence must follow every
+existing sequence on that topic. A tie returns `ambiguous_order` and an
+earlier unused sequence returns `invalid_event`. The 50,000 limit includes
+the candidate. Regular `resolve` still accepts unordered snapshots.
+
+The preview runs the same replay on the proposed snapshot. It returns
+`{ status, reason, replayable, citations, eventIndex? }` without a decision,
+history or write. For an accepted sequence, `status` and `reason` describe
+the resulting topic. A hold does not always mean the event was rejected.
+
+| replayable | status | reason | Interpretation |
+| --- | --- | --- | --- |
+| true | supported | one_active_claim_in_scope | One claim would remain. |
+| true | hold | conflict | Multiple claims would remain. A later explicit correction or withdrawal can resolve them. |
+| true | hold | no_active_decision | Valid history with no live decision, including a final withdrawal or task-only history. |
+| false | hold | input or replay error | Stop and review the proposed event and existing snapshot before writing. |
+
+The host must still check permissions and intent. Compare the source version
+atomically at write time and repeat the check if it changed. After a write,
+resolve a fresh authorized snapshot. A preview never authorizes an action.
+
+### Recovering from a hold
+
+- Later events with higher sequences cannot fix an existing
+  `uncertain_statement`, `unresolved_reference`, `unknown_kind`, `invalid_event`,
+  `ambiguous_order` or `ambiguous_identity`. This applies to an erroneous
+  record already in the stream. A rejected preview alone changes nothing.
+  A standalone `없음` or a decision ending in a question mark is uncertain.
+  Have an authorized person clarify the statement before storing it.
+- If an invalid record has already been persisted, preserve the original
+  audit history. Repair the source or rebuild a reviewed, complete stream
+  with an explicit mapping to the original. Never silently skip a rejected
+  record. An unavailable reference may require restoring access.
+- `invalid_request`, `invalid_snapshot`, `invalid_query`, `visibility_unknown`
+  and `incomplete_view` require a corrected request or fresh complete view.
+  Appending cannot correct a malformed snapshot or missing permissions.
+- New explicit evidence can change `no_record`, `no_active_decision` and
+  `conflict`. A search-only `withdrawn_match` requires checking the matched
+  branch. It cannot establish a different decision.
+
+### Diagnostic citations
+
+On a rejected replay, `citations` can identify the problematic records
+without exposing their text. They do not establish a decision.
+
+| Reason | Diagnostic |
+| --- | --- |
+| invalid_event, unknown_kind, uncertain_statement, unresolved_reference | The visible event's own valid ID when available. Unavailable target values are omitted. |
+| ambiguous_order | Both IDs from the first detected tie, sorted by ID. |
+| ambiguous_identity, duplicate | The duplicated ID once if it occurs on the selected topic in the pair. A collision confined to other topics still stops replay and returns no IDs. |
+| ambiguous_identity, malformed | No ID. For a selected record, `eventIndex` is the zero-based position in the supplied array before sorting. The proposed event occupies position `snapshot.events.length`. |
+
+A diagnostic position is local to this input. Never store it as a citation.
+Out-of-scope records cannot supply diagnostic IDs. Partial views return no
+diagnostic IDs or positions.
 
 ## Limits
 

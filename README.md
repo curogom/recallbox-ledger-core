@@ -32,6 +32,40 @@ delivery in `s2`. Change the query in a copy to `다시 시도` or `보관` to
 find the retry or retention tasks. Inspect `matches` separately from
 `decision`. A task hit can locate a topic without proving a decision.
 
+## Use in another Node.js project
+
+Node.js 22 or later can load this CommonJS package. Install the Git tag
+or a local checkout with `package.json`. To pin a reviewed commit, replace
+`v0.1.0-alpha.1` after the hash sign with its full commit ID. Choose one
+source and commit the resulting lockfile.
+
+```sh
+npm install --ignore-scripts git+https://github.com/curogom/recallbox-ledger-core.git#v0.1.0-alpha.1
+npm install --ignore-scripts ../recallbox-ledger-core
+```
+
+The original `v0.1.0-alpha` tag predates the manifest. Use an updated
+revision. The package is private to npm to prevent registry publication.
+It includes CommonJS declarations for TypeScript and a local
+`recallbox-ledger` executable that accepts the same JSON as `cli.cjs`.
+
+```js
+const { resolve, checkAppend } = require('recallbox-ledger-core');
+const scope = { project: 'harbor', source: 'log', user: 'reader' };
+const topic = 'route';
+const snapshot = { scope, topic, visibility: 'complete', events: [] };
+const event = { scope, topic, id: 'd1', seq: 1, kind: 'decision', text: 'Use the ferry' };
+const preview = checkAppend(snapshot, event);
+console.log(preview.replayable, preview.status, preview.reason);
+console.log(resolve(snapshot).reason); // no_record, the check wrote nothing
+```
+
+For append-only storage, check the **unfiltered** snapshot first. Inspect
+both `replayable` and `status`. Withdrawing a final decision is a valid
+event and leaves a hold. A rejected event can block every later decision.
+See [append checks and recovery](CONTRACT.md#before-an-append-only-write)
+and the [upgrade notes](CHANGELOG.md).
+
 ## Integration boundaries
 
 - Supply one fresh, authorized and complete snapshot for a project, source,
