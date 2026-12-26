@@ -25,6 +25,16 @@ Scope equality checks do not authenticate anyone. Do not combine partial
 results or expose citations to a different reader. No result authorizes an
 external action.
 
+## Append preview
+
+`checkAppend` checks a single trailing event against the same replay used by
+`resolve`. It rejects filtered reads and wrong destinations before the host
+can mistake an ignored record for a successful append. One map tracks ID
+uniqueness across the reader's stream, including whether the ID appeared on
+the selected topic. Another tracks sequence collisions within that topic.
+Both exist for one call. The host is responsible for atomic writes and
+refreshing the snapshot after concurrent changes.
+
 ## Walkthrough
 
 In [the dispatch sample](examples/dispatch.json), `s2` replaces `s1`.

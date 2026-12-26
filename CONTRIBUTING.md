@@ -21,6 +21,21 @@ synthetic test before changing behavior. Include a close negative case for
 new aliases. Check scope isolation, citations, correction history and
 open work. Keep the contract and examples in sync.
 
+## Package type check
+
+Run `npm pack --ignore-scripts` from a clean checkout. Install the resulting
+tarball in an empty consumer project and copy [consumer.cts](ci/consumer.cts)
+there. With TypeScript 5.9.3 installed separately, run these commands from
+that project.
+
+```sh
+tsc --strict --exactOptionalPropertyTypes --noUncheckedIndexedAccess --target ES2022 --module NodeNext --moduleResolution NodeNext --outDir built consumer.cts
+node built/consumer.cjs
+```
+
+This checks the declarations as installed, exercises status narrowing and
+rejects filtered writes, incomplete corrections and missing reader scope.
+
 ## CI draft
 
 [The matrix](ci/os-matrix.yml) is outside the workflows directory.

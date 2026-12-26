@@ -1,0 +1,39 @@
+{
+  "name": "recallbox-ledger-core",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Replay scoped decisions, corrections and tasks from an authorized snapshot.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/curogom/recallbox-ledger-core.git"
+  },
+  "type": "commonjs",
+  "main": "./ledger.cjs",
+  "types": "./ledger.d.cts",
+  "bin": {
+    "recallbox-ledger": "./cli.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "ledger.cjs",
+    "ledger.d.cts",
+    "search.cjs",
+    "cli.cjs",
+    "CONTRACT.md",
+    "THIRD_PARTY.md",
+    "CHANGELOG.md",
+    "ARCHITECTURE.md",
+    "MIGRATION.md",
+    "CONTRIBUTING.md",
+    "examples",
+    "tests",
+    "ci/consumer.cts",
+    "ci/os-matrix.yml"
+  ],
+  "scripts": {
+    "test": "node --test tests/ledger.test.cjs tests/adapters.test.cjs tests/search.test.cjs"
+  }
+}

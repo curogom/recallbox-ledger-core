@@ -156,3 +156,138 @@ test('all task choices close exactly one cited sibling',()=>{
     assert.deepEqual(r.completed,[{task:task.id,by:'s60'}]);
   }
 });
+
+// Integration cases for hosts that cannot edit events after the write.
+const {checkAppend}=require('../ledger.cjs');
+test('empty topic differs from tasks and a withdrawn claim',()=>{
+  const outside={...a,topic:'elsewhere'};
+  const hidden={...a,scope:{...scope,user:'another'}};
+  for(const rows of [[],[outside],[hidden]]){
+    const r=read(rows);
+    hold(r,'no_record');
+    assert.deepEqual(r.citations,[]);
+    assert.deepEqual(r.history,[]);
+  }
+  hold(read([t]),'no_active_decision');
+  hold(read([a,{...ret,target:a.id}]),'no_active_decision');
+  hold(read([],{visibility:'partial'}),'incomplete_view');
+  hold(read([],{query:''}),'invalid_query');
+  assert.equal(read([],{query:'offset'}).reason,'no_match');
+  hold(read([],{query:topic}),'no_record');
+});
+test('diagnostics identify only safe local records, never raw values',()=>{
+  for(const [change,reason] of [
+    [{seq:-1},'invalid_event'],[{text:' '},'invalid_event'],
+    [{note:'private-field'},'invalid_event'],[{kind:'private-kind'},'unknown_kind']
+  ]){
+    const r=read([a,{...b,...change}]);
+    hold(r,reason);
+    assert.deepEqual(r.citations,[b.id]);
+    assert.deepEqual(r.history,[]);
+    assert(!JSON.stringify(r).includes('private-'));
+  }
+  const tied={...b,seq:a.seq};
+  for(const rows of [[a,tied],[tied,a]]){
+    const r=read(rows);
+    hold(r,'ambiguous_order');
+    assert.deepEqual(r.citations,[a.id,b.id]);
+  }
+});
+test('duplicate IDs stop the stream without disclosing an unrelated topic',()=>{
+  const duplicate={...b,id:a.id,topic:'archive'};
+  for(const rows of [[a,duplicate],[duplicate,a],[a,{...b,id:a.id}]]){
+    const r=read(rows);
+    hold(r,'ambiguous_identity');
+    assert.deepEqual(r.citations,[a.id]);
+    assert(!JSON.stringify(r).includes('archive'));
+  }
+  const hidden={...duplicate,id:'unrelated'};
+  const other=read([a,hidden,{...hidden,topic:'third'}]);
+  hold(other,'ambiguous_identity');
+  assert.deepEqual(other.citations,[]);
+  assert(!JSON.stringify(other).includes('unrelated'));
+  for(const id of ['bad id',null,{},'x'.repeat(101)]){
+    const r=read([a,{...b,id}]);
+    hold(r,'ambiguous_identity');
+    assert.deepEqual(r.citations,[]);
+    assert.equal(r.eventIndex,1);
+    assert(!JSON.stringify(r).includes('bad id'));
+  }
+  const foreign={...a,scope:{...scope,project:'other'}};
+  assert.deepEqual(read([foreign,a]),read([a]));
+  assert.deepEqual(read([{...foreign,id:'bad id'},a]),read([a]));
+});
+test('append preview agrees with full replay and never changes the snapshot',()=>{
+  for(const [events,next,reason,replayable] of [
+    [[],a,'one_active_claim_in_scope',true],
+    [[],t,'no_active_decision',true],
+    [[a],b,'conflict',true],
+    [[b,a],c,'one_active_claim_in_scope',true],
+    [[a,b,c],ret,'no_active_decision',true],
+    [[a,u],fin,'one_active_claim_in_scope',true],
+    [[a,t],fin,'unresolved_reference',false],
+    [[a],c,'unresolved_reference',false],
+    [[a],{...b,id:a.id},'ambiguous_identity',false],
+    [[a],{...b,seq:a.seq},'ambiguous_order',false],
+    [[a],{...b,text:'확정할까요？'},'uncertain_statement',false],
+    [[],{...a,text:'외부 패키지는 없음으로 한다'},'one_active_claim_in_scope',true]
+  ]){
+    const input=req(events);
+    const before=structuredClone([input,next]);
+    const r=checkAppend(input,next);
+    const actual=read([...events,next]);
+    assert.equal(r.reason,reason);
+    assert.equal(r.replayable,replayable);
+    assert.equal(r.status,actual.status);
+    assert.equal(r.reason,actual.reason);
+    assert.deepEqual(r.citations,actual.citations);
+    assert.deepEqual([input,next],before);
+    assert(!Object.hasOwn(r,'decision'));
+    assert(!Object.hasOwn(r,'history'));
+  }
+});
+test('an append cannot bypass an earlier rejected event or supply missing history',()=>{
+  const placeholder={...a,text:'없음'};
+  for(const next of [b,{...ret,target:a.id},{...c,targets:[a.id]}]){
+    const r=checkAppend(req([placeholder]),next);
+    assert.equal(r.replayable,false);
+    assert.equal(r.reason,'uncertain_statement');
+    assert.deepEqual(r.citations,[a.id]);
+    hold(read([placeholder,next]),'uncertain_statement');
+  }
+  const bad={...c,targets:['missing-id']};
+  const r=checkAppend(req([a]),bad);
+  assert.equal(r.reason,'unresolved_reference');
+  assert.equal(r.replayable,false);
+  assert(!JSON.stringify(r).includes('missing-id'));
+  const backfill=checkAppend(req([bad]),{...b,id:'missing-id'});
+  assert.equal(backfill.replayable,false);
+  assert.equal(backfill.reason,'invalid_event');
+});
+test('append rejects a discarded event, search filter, incomplete view or full snapshot',()=>{
+  for(const candidate of [undefined,null,{}, {...b,topic:'elsewhere',id:'hidden'},
+    ...Object.keys(scope).map(k=>({...b,id:'hidden',scope:{...scope,[k]:'elsewhere'}}))]){
+    const r=checkAppend(req([a]),candidate);
+    assert.equal(r.replayable,false);
+    assert.equal(r.reason,'invalid_event');
+    assert.deepEqual(r.citations,[]);
+  }
+  const r=checkAppend(req([a]),{...b,id:'bad id'});
+  assert.equal(r.eventIndex,1);
+  assert.deepEqual(r.citations,[]);
+  assert.equal(checkAppend(req([{...b,topic:'other',seq:50}]),a).replayable,true);
+  assert.equal(checkAppend(req([{...b,topic:'other'}]),{...a,id:b.id}).reason,'ambiguous_identity');
+  for(const [packet,reason] of [
+    [null,'invalid_request'], [req([], {extra:true}),'invalid_request'],
+    [req([a],{visibility:'partial'}),'incomplete_view'],
+    [req([a],{visibility:null}),'visibility_unknown'],
+    [req([a],{query:'not found'}),'invalid_query'],[req([a],{query:''}),'invalid_query'],
+    [req(null),'invalid_snapshot'], [req(Array(50000).fill(a)),'invalid_snapshot']
+  ]){
+    const preview=checkAppend(packet,b);
+    assert.equal(preview.status,'hold');
+    assert.equal(preview.reason,reason);
+    assert.equal(preview.replayable,false);
+    assert.deepEqual(preview.citations,[]);
+  }
+});

@@ -8,7 +8,21 @@ const scoped=x=>obj(x)&&keys(x,fields)&&fields.every(f=>identifier(x[f]));
 const topicKey=x=>identifier(x);
 const textOK=x=>typeof x==='string' && x.trim().length>0 && x.length<=4096 &&
   !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(x);
+const sameScope=(a,b)=>fields.every(k=>a[k]===b[k]);
+
 function resolve(input){
+  return replay(input);
+}
+
+// A preview is never a source of effective decisions. A valid append can
+// still leave conflicting claims or no active decision.
+function checkAppend(snapshot,event){
+  const {status,reason,citations,eventIndex}=replay(snapshot,{event});
+  const replayable=status==='supported'||reason==='conflict'||reason==='no_active_decision';
+  return {status,reason,replayable,citations,...(eventIndex===undefined?{}:{eventIndex})};
+}
+
+function replay(input,append){
   const result={schema:'evidence.v1',scope:null,topic:null,visibility:null,global:false,
     status:'hold',topicMatch:false,reason:'invalid_request',matches:[],decision:null,openTasks:[],
     completed:[],history:[],citations:[]};
@@ -21,23 +35,41 @@ function resolve(input){
   if(!['complete','partial'].includes(visibility))return stop('visibility_unknown');
   result.visibility=visibility;
   if(visibility!=='complete')return stop('incomplete_view');
-  if(!Array.isArray(events)||events.length>50000)return stop('invalid_snapshot');
+  if(!Array.isArray(events)||events.length+(append?1:0)>50000)return stop('invalid_snapshot');
   const search=Object.hasOwn(input,'query');
-  if(search&&(!textOK(query)||query.length>256))return stop('invalid_query');
-  const ids=new Set(),order=new Set(),rows=[];
-  for(const e of events){
-    if(!obj(e)||!scoped(e.scope))return stop('invalid_snapshot');
-    if(fields.some(k=>scope[k]!==e.scope[k]))continue;
-    if(!topicKey(e.topic))return stop('invalid_snapshot');
-    if(!identifier(e.id)||ids.has(e.id))return stop('ambiguous_identity');
-    ids.add(e.id);
-    if(e.topic!==topic)continue;
-    if(!Number.isSafeInteger(e.seq)||e.seq<1||!textOK(e.text))
+  if(search&&(append||!textOK(query)||query.length>256))return stop('invalid_query');
+  if(append){
+    const e=append.event;
+    // An ordinary replay ignores other scopes and topics. An append must
+    // never report success by silently dropping the proposed record.
+    if(!obj(e)||!scoped(e.scope)||!sameScope(scope,e.scope)||e.topic!==topic)
       return stop('invalid_event');
-    if(order.has(e.seq))return stop('ambiguous_order');
-    order.add(e.seq);rows.push(e);
+  }
+  const ids=new Map(),order=new Map(),rows=[];
+  const stream=append?[...events,append.event]:events;
+  for(const [eventIndex,e] of stream.entries()){
+    if(!obj(e)||!scoped(e.scope))return stop('invalid_snapshot');
+    if(!sameScope(scope,e.scope))continue;
+    if(!topicKey(e.topic))return stop('invalid_snapshot');
+    const selected=e.topic===topic;
+    if(!identifier(e.id))
+      return stop('ambiguous_identity',selected?{eventIndex}:{});
+    // IDs are stream-wide. Only cite one that occurs on this topic.
+    if(ids.has(e.id))
+      return stop('ambiguous_identity',selected||ids.get(e.id)?{citations:[e.id]}:{});
+    ids.set(e.id,selected);
+    if(!selected)continue;
+    if(!Number.isSafeInteger(e.seq)||e.seq<1||!textOK(e.text))
+      return stop('invalid_event',{citations:[e.id]});
+    if(order.has(e.seq))
+      return stop('ambiguous_order',{citations:[order.get(e.seq),e.id].sort()});
+    order.set(e.seq,e.id);
+    rows.push(e);
   }
   rows.sort((a,b)=>a.seq-b.seq);
+  // Backfilling history could make a previously unresolved reference valid.
+  if(append&&rows.at(-1)!==append.event)
+    return stop('invalid_event',{citations:[append.event.id]});
   const active=new Map(),tasks=new Map(),history=[],completed=[];
   for(const e of rows){
     const {kind,id,seq,text}=e;
@@ -45,7 +77,7 @@ function resolve(input){
        /[?？]$/u.test(text.trim())||!/\p{L}|\p{N}/u.test(text))
       return stop('uncertain_statement',{citations:[id]});
     const extra=kind==='correct'?['targets']:['complete','withdraw'].includes(kind)?['target']:[];
-    if(!keys(e,['scope','topic','kind','id','seq','text',...extra]))return stop('invalid_event');
+    if(!keys(e,['scope','topic','kind','id','seq','text',...extra]))return stop('invalid_event',{citations:[id]});
     const ref={id,seq,kind,text};
     const bad=()=>stop('unresolved_reference',{citations:[id]});
     switch(kind){
@@ -69,7 +101,7 @@ function resolve(input){
         ref.target=e.target;
         completed.push({task:e.target,by:id});
         break;
-      default:return stop('unknown_kind');
+      default:return stop('unknown_kind',{citations:[id]});
     }
     history.push(ref);
   }
@@ -82,7 +114,7 @@ function resolve(input){
   const details={topicMatch,history,completed,matches:hits,openTasks:Array.from(tasks.values()),
     citations:history.map(e=>e.id)};
   if(active.size>1)return stop('conflict',{...details,conflicts:[...active.keys()]});
-  if(!active.size)return stop('no_active_decision',details);
+  if(!active.size)return stop(history.length?'no_active_decision':'no_record',details);
   const decision=active.values().next().value;
   if(search&&hits.length){
     // Walk only explicit predecessors of the surviving claim, never a sibling.
@@ -96,4 +128,4 @@ function resolve(input){
   return {...result,...details,status:'supported',reason:'one_active_claim_in_scope',
     decision};
 }
-module.exports={resolve};
+module.exports={resolve,checkAppend};
